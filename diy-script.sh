@@ -53,6 +53,12 @@ grep -q 'PROVIDES:=gnu-wget wget wget-any' feeds/packages/net/wget/Makefile \
 
 # 删除后重建索引，清 defconfig 残留，避免 stock 包被误判为 core 包
 ./scripts/feeds update -a
+
+# argon 3.x 主题已内置配置页，feed 里的旧插件会与主题文件冲突；上游 luci sync 会把它同步回来，
+# 只能放在最后一次 update 之后删除，再只重建索引（-i 不拉取，避免又被带回）
+rm -rf feeds/luci/applications/luci-app-argon-config
+rm -f package/feeds/luci/luci-app-argon-config
+./scripts/feeds update -i luci
 rm -rf tmp/info
 ./scripts/feeds install -a -f
 
