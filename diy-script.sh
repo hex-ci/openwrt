@@ -96,6 +96,9 @@ clone_pkg "https://github.com/sbwml/v2ray-geodata" "package/v2ray-geodata"
 
 clone_pkg "https://github.com/linkease/nas-packages-luci" "package/luci-app-ddnsto" "" "luci/luci-app-ddnsto"
 clone_pkg "https://github.com/linkease/nas-packages" "package/ddnsto" "" "network/services/ddnsto"
+# 上游只挂 fw0.koolcenter.com，GitHub Runner 解析该域名会失败；istoreos 是 hash 相同的官方镜像
+sed -i 's#PKG_SOURCE_URL:=https://fw0.koolcenter.com/binary/ddnsto/#PKG_SOURCE_URL:=https://dl.istoreos.com/binary/ddnsto/ https://fw0.koolcenter.com/binary/ddnsto/#' package/ddnsto/Makefile
+grep -q 'dl.istoreos.com/binary/ddnsto' package/ddnsto/Makefile || { echo "ddnsto 源地址改写失败" >&2; exit 1; }
 
 clone_pkg "https://github.com/haiibo/packages" "package/luci-app-onliner" "" "luci-app-onliner"
 grep -q 'nlbwmon.@nlbwmon\[0\].refresh_interval=2s' package/lean/default-settings/files/zzz-default-settings \

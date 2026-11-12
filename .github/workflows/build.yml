@@ -107,7 +107,12 @@ jobs:
       run: |
         cd $OPENWRT_PATH
         make defconfig
-        make download -j8
+        set -o pipefail
+        make download -j8 2>&1 | tee /tmp/download.log
+        if grep -q 'ERROR: ' /tmp/download.log; then
+          echo "下载失败，检查上方日志" >&2
+          exit 1
+        fi
         find dl -size -1024c -exec ls -l {} \;
         find dl -size -1024c -exec rm -f {} \;
 
