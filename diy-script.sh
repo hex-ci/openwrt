@@ -72,19 +72,12 @@ grep -q 'nf_conntrack_tcp_max_retrans=5' package/kernel/linux/files/sysctl-nf-co
 cp -a "$GITHUB_WORKSPACE/scripts/79_move_config" target/linux/x86/base-files/lib/preinit/
 # vim-fuller 与 vim-runtime 装同一 runtime 目录会冲突
 sed -i 's/ifneq ($(CONFIG_PACKAGE_vim-runtime)$(CONFIG_PACKAGE_vim-help),)/ifneq ($(CONFIG_PACKAGE_vim-runtime)$(CONFIG_PACKAGE_vim-help)$(CONFIG_PACKAGE_vim-fuller),)/' feeds/packages/utils/vim/Makefile
-# 上游 bed88351 把 tools/gnulib 提到 2026-07-04：gettext 0.22.5 的 gnulib-local diff 与之不兼容
-# （exitfail.h、hash.c 打不上），而 staging 里新 gnulib 的 m4 会被 autoreconf 前置（-B），
-# 盖掉 gettext 自带的 gnulib-m4（新 stddef_h.m4 没有 HAVE_WCHAR_T）→ libtextstyle 头文件生成失败。
-# 分别处理：import 用钉住的 gnulib，gettext 跳过 autoreconf（补丁只动 Makefile.am，bootstrap 会跑 automake）
-gnulib_pin=c99c8d491850dc3a6e0b8604a2729d8bc5c0eff1
-curl -fsSL --retry 5 -o /tmp/gnulib-pin.tar.gz "https://codeload.github.com/coreutils/gnulib/tar.gz/$gnulib_pin"
-mkdir -p gnulib-l10n && tar -xzf /tmp/gnulib-pin.tar.gz -C gnulib-l10n --strip-components=1
-sed -i "s|^export GNULIB_SRCDIR:=.*|export GNULIB_SRCDIR:=$PWD/gnulib-l10n|" package/libs/gettext-full/Makefile
-grep -q "^export GNULIB_SRCDIR:=$PWD/gnulib-l10n$" package/libs/gettext-full/Makefile \
-  || { echo "gettext GNULIB_SRCDIR 改写失败" >&2; exit 1; }
-sed -i 's|^PKG_FIXUP:=autoreconf$|PKG_FIXUP:=|' package/libs/gettext-full/Makefile
-grep -q '^PKG_FIXUP:=$' package/libs/gettext-full/Makefile \
-  || { echo "gettext PKG_FIXUP 改写失败" >&2; exit 1; }
+# bed88351 把 tools/gnulib 提到 2026-07-04，它装进 staging/share/aclocal 的 m4 会盖掉 gettext 0.22.5
+# 自带的 gnulib 宏（新版 stddef_h.m4 没有 HAVE_WCHAR_T），libtextstyle 生成头文件时变量为空、编译失败。
+# gnulib 与 coreutils 是该提交里配套升级的，整组退回该提交之前的状态
+git checkout bed88351^ -- tools/gnulib tools/coreutils
+grep -q 'c99c8d491850dc3a6e0b8604a2729d8bc5c0eff1' tools/gnulib/Makefile \
+  || { echo "tools/gnulib 回退失败" >&2; exit 1; }
 
 # 第三方包
 clone_pkg "https://github.com/tty228/luci-app-wechatpush" "package/luci-app-serverchan" "openwrt-18.06"
