@@ -108,7 +108,14 @@ jobs:
         cd $OPENWRT_PATH
         make defconfig
         set -o pipefail
-        make download -j8 2>&1 | tee /tmp/download.log
+        # 单个源站抖动就会让整个 run 白跑几小时，失败先重试两轮（已下载的会跳过）
+        for attempt in 1 2 3; do
+          if make download -j8 2>&1 | tee /tmp/download.log; then
+            grep -q 'ERROR: ' /tmp/download.log || break
+          fi
+          echo "下载失败（第 $attempt 次），重试..." >&2
+          sleep 10
+        done
         if grep -q 'ERROR: ' /tmp/download.log; then
           echo "下载失败，检查上方日志" >&2
           exit 1
