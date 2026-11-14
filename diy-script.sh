@@ -72,12 +72,15 @@ grep -q 'nf_conntrack_tcp_max_retrans=5' package/kernel/linux/files/sysctl-nf-co
 cp -a "$GITHUB_WORKSPACE/scripts/79_move_config" target/linux/x86/base-files/lib/preinit/
 # vim-fuller 与 vim-runtime 装同一 runtime 目录会冲突
 sed -i 's/ifneq ($(CONFIG_PACKAGE_vim-runtime)$(CONFIG_PACKAGE_vim-help),)/ifneq ($(CONFIG_PACKAGE_vim-runtime)$(CONFIG_PACKAGE_vim-help)$(CONFIG_PACKAGE_vim-fuller),)/' feeds/packages/utils/vim/Makefile
-# 上游 bed88351 把 gnulib 提回 2026-07-04 后，gettext 0.22.5 自带的 gnulib-local/lib/exitfail.h.diff
-# 因新 gnulib 给 exit_failure 加了 extern "C" 保护而打不上，host prepare 直接失败。
-# 发行 tarball 已带 import 好的 gnulib 文件，重新 import 只在 git 源码树里才需要
-sed -i 's|^\([[:space:]]*\)\./autogen\.sh \\$|\1./autogen.sh --skip-gnulib \\|' package/libs/gettext-full/Makefile
-grep -qF './autogen.sh --skip-gnulib' package/libs/gettext-full/Makefile \
-  || { echo "gettext autogen --skip-gnulib 补丁失败" >&2; exit 1; }
+# 上游 bed88351 把 tools/gnulib 提到 2026-07-04 后，gettext 0.22.5 的 gnulib-local diff 与之不兼容
+# （exitfail.h、hash.c 接连打不上）。gettext 只用 gnulib 跑一次 import，单独钉回它一直用的
+# stable-202401，不影响 coreutils 等依赖新 gnulib 的工具
+gnulib_pin=c99c8d491850dc3a6e0b8604a2729d8bc5c0eff1
+curl -fsSL --retry 5 -o /tmp/gnulib-pin.tar.gz "https://codeload.github.com/coreutils/gnulib/tar.gz/$gnulib_pin"
+mkdir -p gnulib-l10n && tar -xzf /tmp/gnulib-pin.tar.gz -C gnulib-l10n --strip-components=1
+sed -i "s|^export GNULIB_SRCDIR:=.*|export GNULIB_SRCDIR:=$PWD/gnulib-l10n|" package/libs/gettext-full/Makefile
+grep -q "^export GNULIB_SRCDIR:=$PWD/gnulib-l10n$" package/libs/gettext-full/Makefile \
+  || { echo "gettext GNULIB_SRCDIR 改写失败" >&2; exit 1; }
 
 # 第三方包
 clone_pkg "https://github.com/tty228/luci-app-wechatpush" "package/luci-app-serverchan" "openwrt-18.06"
