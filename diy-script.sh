@@ -72,15 +72,6 @@ grep -q 'nf_conntrack_tcp_max_retrans=5' package/kernel/linux/files/sysctl-nf-co
 cp -a "$GITHUB_WORKSPACE/scripts/79_move_config" target/linux/x86/base-files/lib/preinit/
 # vim-fuller 与 vim-runtime 装同一 runtime 目录会冲突
 sed -i 's/ifneq ($(CONFIG_PACKAGE_vim-runtime)$(CONFIG_PACKAGE_vim-help),)/ifneq ($(CONFIG_PACKAGE_vim-runtime)$(CONFIG_PACKAGE_vim-help)$(CONFIG_PACKAGE_vim-fuller),)/' feeds/packages/utils/vim/Makefile
-# bed88351 把 tools/gnulib 提到 2026-07-04，它装进 staging/share/aclocal 的 m4 会盖掉 gettext 0.22.5
-# 自带的 gnulib 宏（新版 stddef_h.m4 没有 HAVE_WCHAR_T），libtextstyle 生成头文件时变量为空、编译失败。
-# gnulib 与 coreutils 是该提交里配套升级的，整组退回该提交之前的状态；先删目录，否则新版新增的
-# patch 文件会留在工作区（git checkout 不清理目标 rev 里不存在的文件），套到旧源码上直接失败
-rm -rf tools/gnulib tools/coreutils
-git checkout bed88351^ -- tools/gnulib tools/coreutils
-grep -q 'c99c8d491850dc3a6e0b8604a2729d8bc5c0eff1' tools/gnulib/Makefile \
-  || { echo "tools/gnulib 回退失败" >&2; exit 1; }
-
 # 第三方包
 clone_pkg "https://github.com/tty228/luci-app-wechatpush" "package/luci-app-serverchan" "openwrt-18.06"
 clone_pkg "https://github.com/destan19/OpenAppFilter" "package/OpenAppFilter"
